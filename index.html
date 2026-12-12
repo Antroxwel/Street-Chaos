@@ -7508,6 +7508,29 @@ Object.assign(EN,{'ľad':'ice','ĽADOVÉ ŠTÍTY':'ICE PEAKS','Na severe sa tý�
 {const _dt=mntDrawCityTall;mntDrawCityTall=function(n,b){if(!inIce())return _dt(n,b);cam.x+=ICEX;try{_dt(n,b)}finally{cam.x-=ICEX}}}
 {const _mz=mZoneName;mZoneName=function(x,y){const n=_mz(x,y);return inIce()&&typeof n==='string'?n.replace(/Hory|Mountains/,tr('Ľadové štíty')):n}}
 Object.assign(EN,{'Ľadové štíty':'Ice Peaks'});try{_trRe=null;_trCache.clear()}catch(e){}
+// člny v horskom/ľadovom svete: obísť horskú „terénnu“ fyziku (voda tam nie je terén pre autá)
+{const _cp=carPhys;carPhys=function(c,dt){if(MNT&&c.t&&c.t.water&&!c.t.fly){const m=MNT;MNT=null;try{return _cp(c,dt)}finally{MNT=m}}return _cp(c,dt)}}
+// vystúpenie z člna aj na vode v horách/ľadovej oblasti (zoskočíš do vody a plávaš)
+{const _xc=exitCar;exitCar=function(f){const c=P.car;_xc(f);if(MNT&&c&&P.car===c&&c.t.water&&!f&&carSpeed(c)<=120){const m=MNT;MNT=null;try{_xc(f)}finally{MNT=m}if(P.car===c){const a=c.a+Math.PI/2;P.car=null;c.driver=null;P.x=c.x+Math.cos(a)*(c.t.w*.5+18);P.y=c.y+Math.sin(a)*(c.t.w*.5+18);P.swim=true;P.dv=0}}}}
+// mapa ľadových štítov odhalená hneď od začiatku (vygeneruje sa v pozadí v menu)
+setTimeout(function g(){if(ICEW||_iceLoad)return;if(typeof world==='undefined'&&typeof tile==='undefined'){setTimeout(g,1000);return}try{_iceLoad=1;genIce()}catch(e){console.warn(e)}_iceLoad=0},1800);
+
+// ===== r80: pokračovanie hry z miesta, kde si skončil (mesto, hory, ľadové štíty) =====
+let _posRest=0;
+function savePos(){if(!started||!P||P.dead||_posRest)return;let w='c',x=P.x,y=P.y;if(MNT)w=MW_&&MW_.ice?'i':'m';if(INT){const d=INT.door||INT.d;if(d&&d.x!==undefined){x=d.x;y=d.y;w='c'}else return}if(P.car&&P.car.t&&P.car.t.fly)return;SAVE.lastPos={w,x:Math.round(x),y:Math.round(y),t:TIME|0,hp:Math.round(P.hp),car:P.car&&!P.car.t.water&&!P.car.t.fly&&!P.car.mission?P.car.type:null,col:P.car?P.car.col:null}}
+setInterval(()=>{try{savePos()}catch(e){}},2500);
+addEventListener('pagehide',()=>{try{savePos();save()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.hidden)try{savePos();save()}catch(e){}});
+{const _sv=save;save=function(){try{savePos()}catch(e){}return _sv.apply(this,arguments)}}
+function restorePos(L){_posRest=1;try{TIME=L.t||TIME;if(L.hp>15)P.hp=Math.min(maxHP(),L.hp);
+  if(L.w==='m'||L.w==='i'){P.car=null;P.x=L.w==='i'?WPX+2048:MWX*.5;P.y=60;if(L.w==='m'&&(!MW_||MW_.ice))genMountains();if(L.w==='i'&&!ICEW)genIce();enterMountains(true);if(!MNT){_posRest=0;return}P.x=L.x;P.y=L.y;P.swim=false;try{if(swimAt(P.x,P.y))P.swim=true}catch(e){}cam.x=P.x;cam.y=P.y}
+  else{P.x=L.x;P.y=L.y;cam.x=P.x;cam.y=P.y;P.swim=false;try{if(swimAt(P.x,P.y))P.swim=true;else if(!walkable(P.x,P.y)){const s=sideNear(P.x,P.y);P.x=s[0];P.y=s[1];cam.x=P.x;cam.y=P.y}}catch(e){}
+    if(L.car&&CT[L.car]){const sp=findCarSpot(P.x,P.y);const c=newCar(L.car,sp[0],sp[1],sp[2]||0,L.col);if(L.col)c.col=L.col;cars.push(c)}
+    // okolie: chodci a premávka okolo nového miesta
+    for(let i=0;i<10;i++)try{spawnOnRoad(pick(TRAFFIC_MIX),250,1300,{vis:true})}catch(e){}
+    for(let i=0;i<16;i++){for(let g=0;g<20;g++){const x=rnd(P.x-900,P.x+900),y=rnd(P.y-700,P.y+700);if(walkable(x,y)&&dist(x,y,P.x,P.y)>60){peds.push(newPed(x,y));break}}}}
+  toast('📍 '+tr('Pokračuješ tam, kde si skončil'))}catch(e){console.warn(e)}_posRest=0}
+{const _sg=startGame;startGame=function(f){_sg(f);if(f){SAVE.lastPos=null;return}const L=SAVE.lastPos;if(!L||typeof L.x!=='number')return;_posRest=1;setTimeout(()=>restorePos(L),700)}}
+Object.assign(EN,{'Pokračuješ tam, kde si skončil':'Continuing where you left off'});try{_trRe=null;_trCache.clear()}catch(e){}
 
 // ================= HUD =================
 let lastMoney=-1,msgT=0,zoneT=0,curZone='',smallT=0;
